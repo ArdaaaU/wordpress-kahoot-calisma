@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WordPress Kahoot Arena — İçerik Yönetim Sistemleri</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Rubik:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <div class="app-shell">
+    <!-- ==================== TOP BAR ==================== -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand" id="brand-home" role="button" tabindex="0" aria-label="Ana ekrana dön">
+          <div class="brand-mark" aria-hidden="true">K!</div>
+          <div>
+            <div class="brand-title">İçerik Yönetim Sistemleri</div>
+            <div class="brand-sub">WordPress 2026 · Kahoot Hazırlık</div>
+          </div>
+        </div>
+
+        <nav class="nav-pills" aria-label="Çalışma modları">
+          <button class="nav-btn active" data-view="lobby">▶ Kahoot</button>
+          <button class="nav-btn" data-view="order">🔢 Sırala</button>
+          <button class="nav-btn" data-view="flashcards">🃏 Kartlar</button>
+          <button class="nav-btn" data-view="guide">📘 Özet</button>
+        </nav>
+
+        <div class="topbar-actions">
+          <button class="icon-btn" id="sound-toggle" aria-pressed="true" title="Ses efektlerini aç/kapat">🔊</button>
+          <button class="icon-btn" id="btn-wrong-quick" title="Yanlışlarım turunu hemen başlat" aria-label="Yanlışlarım">
+            <span id="wrong-icon-label" style="font-size:0.86rem;font-weight:800;color:#ff8ea2;">0</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- ==================== 1. LOBBY ==================== -->
+      <section id="view-lobby" class="view active" aria-label="Kahoot oyun kurulumu">
+        <div class="lobby-grid">
+          <div class="hero-card">
+            <!-- Mod seçimi -->
+            <div class="config-block">
+              <div class="config-label"><span>Oyun Modu</span></div>
+              <div class="chip-row" id="mode-chips">
+                <button class="chip selected" data-mode="all">🎯 Tümü</button>
+                <button class="chip" data-mode="tf">⚖️ Doğru / Yanlış</button>
+                <button class="chip" data-mode="trap">🪤 Tuzak Sorular</button>
+                <button class="chip" data-mode="shortcut">⌨️ Kısayol &amp; Rakamlar</button>
+                <button class="chip" data-mode="wrong">🔥 Yanlışlarım (<span id="lobby-wrong-count">0</span>)</button>
+              </div>
+            </div>
+
+            <!-- Soru sayısı -->
+            <div class="config-block">
+              <div class="config-label"><span>Soru Sayısı</span></div>
+              <div class="chip-row" id="count-chips">
+                <button class="chip" data-count="10">10 Soru</button>
+                <button class="chip selected" data-count="20">20 Soru</button>
+                <button class="chip" data-count="35">35 Soru</button>
+                <button class="chip" data-count="999">Tümü</button>
+              </div>
+            </div>
+
+            <!-- Süre -->
+            <div class="config-block">
+              <div class="config-label"><span>Soru Başına Süre</span></div>
+              <div class="chip-row" id="time-chips">
+                <button class="chip" data-time="10">10 sn · Turbo</button>
+                <button class="chip selected" data-time="20">20 sn · Kahoot</button>
+                <button class="chip" data-time="30">30 sn · Rahat</button>
+                <button class="chip" data-time="0">Süresiz</button>
+              </div>
+            </div>
+
+            <!-- Konular -->
+            <div class="config-block">
+              <div class="config-label">
+                <span>Konu Filtresi</span>
+                <button class="chip" id="btn-topics-all" style="padding:0.2rem 0.65rem;font-size:0.74rem;">Tümünü Seç</button>
+              </div>
+              <div class="chip-row" id="topic-chips"></div>
+            </div>
+
+            <div style="display:flex;gap:1.3rem;flex-wrap:wrap;">
+              <label class="toggle-line">
+                <input type="checkbox" id="opt-shuffle-answers" checked>
+                <span>Şıkların yerini karıştır (ezberi kırar)</span>
+              </label>
+              <label class="toggle-line">
+                <input type="checkbox" id="opt-auto-next">
+                <span>Doğruysa 1.8 sn sonra otomatik geç</span>
+              </label>
+            </div>
+
+            <div class="launch-bar">
+              <button class="btn btn-primary btn-lg" id="btn-start-quiz">▶ Başlat</button>
+              <button class="btn btn-secondary" id="btn-quick-flashcards">🃏 Kartlarla Isın</button>
+              <div class="launch-meta" id="pool-meta">61 soru hazır</div>
+            </div>
+          </div>
+
+          <!-- Sağ taraf: İstatistik & Konu Ustalık -->
+          <div class="side-stack">
+            <div class="panel-card">
+              <div class="panel-title">
+                <span>📊 Performans Özeti</span>
+                <button class="btn btn-sm btn-secondary" id="btn-reset-stats">Sıfırla</button>
+              </div>
+              <div class="stat-grid">
+                <div class="stat-tile">
+                  <div class="stat-value accent" id="stat-best">0</div>
+                  <div class="stat-label">En Yüksek Skor</div>
+                </div>
+                <div class="stat-tile">
+                  <div class="stat-value ok" id="stat-acc">—</div>
+                  <div class="stat-label">Genel Doğruluk</div>
+                </div>
+                <div class="stat-tile">
+                  <div class="stat-value" id="stat-answered">0</div>
+                  <div class="stat-label">Çözülen Soru</div>
+                </div>
+                <div class="stat-tile">
+                  <div class="stat-value bad" id="stat-wrong-pool">0</div>
+                  <div class="stat-label">Yanlış Havuzu</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel-card">
+              <div class="panel-title"><span>🎯 Konu Ustalık Durumu</span></div>
+              <div class="mastery-list" id="mastery-list"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 2. QUIZ ARENA ==================== -->
+      <section id="view-quiz" class="view" aria-label="Canlı Kahoot oyunu">
+        <div class="quiz-hud">
+          <div style="display:flex;align-items:center;gap:0.5rem;">
+            <button class="btn btn-sm btn-secondary" id="btn-quit-quiz">← Çık</button>
+            <div class="hud-pill hud-score">🏆 <span id="hud-score">0</span></div>
+            <div class="hud-pill hud-streak" id="hud-streak-pill">🔥 <span id="hud-streak">0</span></div>
+          </div>
+
+          <div class="hud-center">
+            <div class="hud-meta-line">
+              <span id="hud-progress-label">Soru 1 / 20</span>
+              <span id="hud-topic-label">Temeller</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="hud-progress-bar" style="transform:scaleX(0.05);"></div>
+            </div>
+          </div>
+
+          <div class="timer-ring-wrap">
+            <div class="timer-badge" id="timer-badge">20</div>
+          </div>
+        </div>
+
+        <div class="timer-bar-wrap" id="timer-bar-wrap">
+          <div class="timer-bar" id="timer-bar"></div>
+        </div>
+
+        <div class="question-stage">
+          <div class="q-badges" id="q-badges"></div>
+          <h2 class="q-text" id="q-text">Soru yükleniyor…</h2>
+        </div>
+
+        <div class="options-grid" id="options-grid"></div>
+
+        <div class="feedback-banner hidden" id="feedback-banner" role="status" aria-live="polite">
+          <div>
+            <div class="feedback-head">
+              <span id="fb-title">Doğru!</span>
+              <span class="feedback-pts hidden" id="fb-pts">+920</span>
+            </div>
+            <p class="feedback-text" id="fb-explanation"></p>
+          </div>
+          <button class="btn btn-primary" id="btn-next-q">Sonraki Soru →</button>
+        </div>
+
+        <div class="quiz-footer-hint">
+          <span>Klavye: <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> veya <kbd>A</kbd> <kbd>B</kbd> <kbd>C</kbd> <kbd>D</kbd> ile cevapla · <kbd>Enter</kbd> / <kbd>Boşluk</kbd> sonraki soru</span>
+          <span>Hız + seri bonusu aktif</span>
+        </div>
+      </section>
+
+      <!-- ==================== 3. RESULTS / PODIUM ==================== -->
+      <section id="view-results" class="view" aria-label="Oyun sonucu">
+        <div class="results-hero">
+          <div class="results-emoji" id="res-emoji">🏆</div>
+          <h2 class="results-title" id="res-title">Harika Bir Tur!</h2>
+          <div class="results-score-big" id="res-score">0</div>
+          <div class="results-metrics">
+            <div class="results-chip" id="res-acc">✅ %0 Doğruluk</div>
+            <div class="results-chip" id="res-streak">🔥 Maks Seri: 0</div>
+            <div class="results-chip" id="res-avg-time">⏱ Ort. Süre: —</div>
+            <div class="results-chip hidden" id="res-new-record">🌟 Yeni Rekor!</div>
+          </div>
+          <div class="results-actions">
+            <button class="btn btn-primary" id="btn-retry-wrong">🔥 Yanlışları Tekrarla</button>
+            <button class="btn btn-secondary" id="btn-play-again">↻ Aynı Ayarlarla Tekrar</button>
+            <button class="btn btn-secondary" id="btn-back-lobby">← Kuruluma Dön</button>
+          </div>
+        </div>
+
+        <div class="panel-card" style="margin-bottom:1.25rem;">
+          <div class="panel-title"><span>Konu Bazlı Bu Tur Analizi</span></div>
+          <div class="mastery-list" id="res-topic-breakdown"></div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-title">
+            <span>Tur Özeti ve Çözümler</span>
+            <button class="btn btn-sm btn-secondary" id="btn-toggle-only-wrong">Sadece Yanlışları Göster</button>
+          </div>
+          <div class="review-list" id="review-list"></div>
+        </div>
+      </section>
+
+      <!-- ==================== 4. SIRALAMA MİNİ OYUNU ==================== -->
+      <section id="view-order" class="view" aria-label="Sıralama oyunu">
+        <div class="order-wrapper">
+          <div class="panel-card" style="margin-bottom:1.15rem;">
+            <div class="eyebrow">🔢 Kahoot Puzzle Modu</div>
+            <h2 class="results-title" style="font-size:1.6rem;margin-bottom:0.4rem;">Adımları Doğru Sıraya Diz</h2>
+            <p class="source-note" style="margin-bottom:1rem;">Karışık verilen adımlara doğru sırayla tıkla. Üst alandaki bir adıma tıklayarak geri çıkarabilirsin.</p>
+            <div class="chip-row" id="order-challenge-chips"></div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-title">
+              <span id="order-title">5 Adımda Web Sitesi Kurulum Metodolojisi</span>
+              <span class="q-tag" id="order-progress">0 / 5</span>
+            </div>
+            <p class="source-note" id="order-desc" style="margin-bottom:0.75rem;"></p>
+
+            <div class="config-label"><span>Seçtiğin Sıra</span></div>
+            <div class="order-slots" id="order-slots"></div>
+
+            <div class="config-label"><span>Kalan Adımlar</span></div>
+            <div class="order-pool" id="order-pool"></div>
+
+            <div style="display:flex;gap:0.7rem;flex-wrap:wrap;margin-top:0.5rem;">
+              <button class="btn btn-primary" id="btn-check-order" disabled>Sırayı Kontrol Et</button>
+              <button class="btn btn-secondary" id="btn-reset-order">Karıştır / Sıfırla</button>
+            </div>
+            <div class="notice hidden" id="order-feedback" style="margin-top:1rem;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 5. FLASHCARDS ==================== -->
+      <section id="view-flashcards" class="view" aria-label="Bilgi kartları">
+        <div class="fc-wrap">
+          <div class="fc-controls">
+            <div class="chip-row" id="fc-cat-chips">
+              <button class="chip selected" data-cat="all">Tümü (36)</button>
+              <button class="chip" data-cat="sozluk">Terimler (20)</button>
+              <button class="chip" data-cat="sinav">Sınav Soruları (10)</button>
+              <button class="chip" data-cat="kisayol">Kısayol &amp; Rakam (6)</button>
+              <button class="chip" data-cat="review">Tekrar (<span id="fc-review-count">0</span>)</button>
+            </div>
+            <button class="btn btn-sm btn-secondary" id="btn-fc-shuffle">🔀 Karıştır</button>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.55rem;font-size:0.84rem;color:var(--text-muted);font-weight:600;">
+            <span id="fc-counter">Kart 1 / 36</span>
+            <span id="fc-known-label">Bilinmiyor</span>
+          </div>
+
+          <div class="fc-stage">
+            <div class="fc-card" id="fc-card" role="button" tabindex="0" aria-label="Kartı çevir">
+              <div class="fc-face front">
+                <span class="q-tag" id="fc-tag">Terimler Sözlüğü</span>
+                <div class="fc-front-text" id="fc-front">Yükleniyor…</div>
+                <span class="fc-hint">Cevabı görmek için tıkla veya <kbd>Boşluk</kbd> tuşuna bas</span>
+              </div>
+              <div class="fc-face back">
+                <span class="q-tag" style="color:var(--accent);border-color:rgba(255,196,0,0.4);">Cevap / Açıklama</span>
+                <div class="fc-back-text" id="fc-back"></div>
+                <span class="fc-hint">Geri çevirmek için tıkla</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="fc-action-bar">
+            <button class="btn btn-secondary" id="btn-fc-prev">← Önceki</button>
+            <button class="btn btn-danger" id="btn-fc-again">Tekrar Sor (<kbd>↓</kbd>)</button>
+            <button class="btn btn-primary" id="btn-fc-know">✓ Biliyorum (<kbd>→</kbd>)</button>
+            <button class="btn btn-secondary" id="btn-fc-next">Sonraki →</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 6. CHEAT SHEET / REHBER ==================== -->
+      <section id="view-guide" class="view" aria-label="Hızlı tekrar ve tuzak özeti">
+        <div class="guide-grid">
+          <div class="guide-card span-2">
+            <h3>🚀 5 Adımda Web Sitesi Kurulum Metodolojisi</h3>
+            <div class="step-chain">
+              <div class="step-box"><strong>1. Hosting</strong>Sunucu kirala (Hostinger), 7/24 çevrimiçi alan oluştur.</div>
+              <div class="step-box"><strong>2. WP Kurulum</strong>Geçici alan adıyla sıfırdan WordPress kur (AI oluşturucuyu seçme!).</div>
+              <div class="step-box"><strong>3. Tema &amp; Şablon</strong>Ücretsiz Blocksy + Companion + Elementor uyumlu <em>Personaj</em> şablonu.</div>
+              <div class="step-box"><strong>4. Özelleştirme</strong>Elementor düzeni, mobil uyum, WPForms iletişim formu, menü, header/footer.</div>
+              <div class="step-box"><strong>5. Domain &amp; Mail</strong>Ücretsiz .com alan adını bağla, e-postayı doğrula (DNS ≤ 48 sa), iş e-postası aç.</div>
+            </div>
+          </div>
+
+          <div class="guide-card">
+            <h3>⚖️ WordPress.org vs WordPress.com</h3>
+            <table class="compare-table">
+              <thead><tr><th>Özellik</th><th>WordPress.org</th><th>WordPress.com</th></tr></thead>
+              <tbody>
+                <tr><td><strong>Yapısı</strong></td><td>Ücretsiz, açık kaynak yazılım</td><td>Kâr amacı güden şirket (hosting satar)*</td></tr>
+                <tr><td><strong>Yaygınlık</strong></td><td>Web sitelerinin neredeyse yarısı</td><td>Aynı çekirdek üzerinde ücretli paketler</td></tr>
+                <tr><td><strong>Kısıtlama</strong></td><td>Tam kontrol (hosting seçilir)</td><td>Ucuz planlarda özel tema/eklenti kısıtlı</td></tr>
+              </tbody>
+            </table>
+            <p class="source-note" style="margin-top:0.5rem;">*Kaynak transkriptindeki doğru ifade “kâr amacı güden şirket”tir.</p>
+          </div>
+
+          <div class="guide-card">
+            <h3>🖥️ Hostinger Plan &amp; Kritik Rakamlar</h3>
+            <ul class="guide-list">
+              <li><strong>Premium Plan:</strong> <code>3</code> web sitesi, ilk yıl <code>1</code> ücretsiz alan adı ve e-posta.</li>
+              <li><strong>Unlimited Plan:</strong> Sınırsız web sitesi + <strong>günlük yedekleme</strong>.</li>
+              <li><strong>Kayıt Süresi (Tuzak!):</strong> <code>1 aylık</code> planda ücretsiz domain ve indirim kuponu <strong>YOK</strong>. İkisi için en az <code>12 ay</code> seçilmeli (maks. 48 ay).</li>
+              <li><strong>İade Garantisi:</strong> <code>30 gün</code> para iade garantisi.</li>
+              <li><strong>Sunucu Konumu:</strong> Ziyaretçilere en yakın bölge (ör. Massachusetts).</li>
+              <li><strong>AI Oluşturucu Uyarısı:</strong> Header, menü ve footer’ı temaya kilitler → <strong>Sıfırdan oluştur!</strong></li>
+            </ul>
+          </div>
+
+          <div class="guide-card">
+            <h3>🧩 Eklenti Temizliği &amp; LiteSpeed Cache</h3>
+            <table class="compare-table">
+              <thead><tr><th>Eklenti</th><th>Ne Yapılmalı?</th><th>Neden?</th></tr></thead>
+              <tbody>
+                <tr><td><code>Hostinger Reach</code></td><td>Devre dışı → <strong>Sil</strong></td><td>Pazarlama eklentisi</td></tr>
+                <tr><td><code>Hostinger Tools</code></td><td>Devre dışı → <strong>Sil</strong></td><td>hPanel aracı, karmaşa</td></tr>
+                <tr><td><code>EC / Easy Onboarding</code></td><td>Devre dışı → <strong>Sil</strong></td><td>AI oluşturucuya yönlendirebilir</td></tr>
+                <tr><td><code>LiteSpeed Cache</code></td><td><strong>SİLME!</strong> Geçici kapat</td><td>Düzenlerken eski sürümü gösterir; bitince tekrar aç!</td></tr>
+              </tbody>
+            </table>
+            <p class="source-note" style="margin-top:0.55rem;">Giriş: URL sonuna <code>/wp-admin</code> ekle veya hPanel → <code>WP admin</code>. WP giriş bilgileri Hostinger hesabından <strong>ayrı</strong> tutulur.</p>
+          </div>
+
+          <div class="guide-card">
+            <h3>🎨 Blocksy (Bloxy) &amp; Şablon</h3>
+            <ul class="guide-list">
+              <li><strong>Tema:</strong> Renk, yazı tipi, header/footer ve genel tasarım sistemi.</li>
+              <li><strong>Şablon:</strong> Temanın üzerine kurulu içe aktarılabilir hazır sayfa seti.</li>
+              <li><strong>Blocksy vs Astra:</strong> Blocksy ücretsizde görsel header/footer oluşturucu ve modern/tutarlı şablonlar sunar.</li>
+              <li><strong>Kurulum:</strong> Görünüm → Temalar → Blocksy → <code>Blocksy Companion</code> → Başlangıç Siteleri.</li>
+              <li><strong>Filtreler:</strong> Oluşturucu = <code>Elementor</code> · Plan = <code>Ücretsiz</code> → örnek: <code>Personaj (Persona)</code>.</li>
+              <li><strong>Siyah üst çubuk:</strong> Ziyaretçiler görmez; gizli sekme ile test edilir.</li>
+            </ul>
+          </div>
+
+          <div class="guide-card">
+            <h3>⚡ Elementor Kısayolları &amp; Altın Kurallar</h3>
+            <ul class="guide-list">
+              <li><strong>Geri Al (Undo):</strong> <code>Ctrl+Z</code> / <code>Cmd+Z</code></li>
+              <li><strong>Yapı Paneli (Structure):</strong> <code>Ctrl+I</code> / <code>Cmd+I</code></li>
+              <li><strong>Kapsayıcılar:</strong> Sayfalar iç içe <code>container</code> bloklarından oluşur.</li>
+              <li><strong>Pembe Çubuk:</strong> <code>+</code> panelinden sürüklenen öğenin bırakılacağı yeri gösterir.</li>
+              <li><strong>Arka Plan Görseli:</strong> Tıklayınca tek öğe değil <strong>tüm bölüm</strong> seçiliyorsa → Yapı Paneli → Kapsayıcı → <strong>Stil (Style)</strong> sekmesi.</li>
+              <li><strong>Görsel SEO:</strong> Her görsele <strong>Başlık + Alt Metin (Alt Text)</strong> ekle.</li>
+              <li><strong>Yayınla:</strong> Sağ üst <code>Yayınla (Publish)</code> basılmadan ziyaretçiler görmez.</li>
+            </ul>
+          </div>
+
+          <div class="guide-card">
+            <h3>📱 Responsive · ✉️ WPForms · 🧭 Menü &amp; Domain</h3>
+            <ul class="guide-list">
+              <li><strong>Responsive:</strong> Trafiğin ~%50’si mobil. <strong>Cihaz simgesi varsa</strong> sadece o cihaz; <strong>yoksa / metin ise</strong> tüm cihazlar (global)!</li>
+              <li><strong>Mobilde Gizle:</strong> Gelişmiş → Duyarlı → editörde <strong>gri</strong> görünür, canlıda gizlidir. Test: Chrome Geliştirici Araçları.</li>
+              <li><strong>WPForms:</strong> E-postayı gizli tutar. Açılır menü = <strong>tek seçim</strong>. Bildirim → <code>site_admin_email</code>. Test sonrası <strong>Spam</strong> kontrolü!</li>
+              <li><strong>Sayfa Düzeni:</strong> <code>Varsayılan</code> / <code>Tam Genişlik</code> header+footer korur; <strong><code>Elementor Canvas</code></strong> boş sayfa verir.</li>
+              <li><strong>Menü:</strong> Yeni sayfa otomatik eklenmez → Görünüm → Menüler. <strong>Sağa kaydırmak = alt sayfa.</strong></li>
+              <li><strong>Header / Footer:</strong> Görünüm → Özelleştir. Logo: <strong>şeffaf PNG</strong>. Footer: dinamik yıl parantezi.</li>
+              <li><strong>Domain &amp; Mail:</strong> <strong><code>verify email</code></strong> tıklanmazsa askıya alınır! DNS yayılması ≤ <code>48 saat</code>. Sorun sürerse AI sohbet: <strong><code>Kode</code></strong>. Mail: hPanel → E-postalar (<code>hello@...</code>).</li>
+            </ul>
+          </div>
+
+          <div class="guide-card span-2">
+            <h3>📝 Çalışma Rehberindeki 5 Sentez &amp; Deneme Sorusu</h3>
+            <div id="synthesis-list"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="questions.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
